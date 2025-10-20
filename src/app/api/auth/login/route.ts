@@ -9,6 +9,17 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 })
 
+export async function OPTIONS() {
+  return new NextResponse(null, {
+    status: 200,
+    headers: {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    },
+  })
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
@@ -20,25 +31,29 @@ export async function POST(request: NextRequest) {
     // Find user
     const user = await db.getUserByEmail(email)
     if (!user) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { success: false, message: 'Invalid email or password' },
         { status: 401 }
       )
+      response.headers.set('Access-Control-Allow-Origin', '*')
+      return response
     }
 
     // Verify password
     const isValidPassword = await bcrypt.compare(password, user.passwordHash)
     if (!isValidPassword) {
-      return NextResponse.json(
+      const response = NextResponse.json(
         { success: false, message: 'Invalid email or password' },
         { status: 401 }
       )
+      response.headers.set('Access-Control-Allow-Origin', '*')
+      return response
     }
 
     // Generate JWT token
     const token = generateToken(user.id, user.email)
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       message: 'Login successful',
       token,
@@ -49,6 +64,13 @@ export async function POST(request: NextRequest) {
         subscriptionStatus: user.subscriptionStatus,
       },
     })
+
+    // Add CORS headers for Chrome extension
+    response.headers.set('Access-Control-Allow-Origin', '*')
+    response.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS')
+    response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+
+    return response
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
